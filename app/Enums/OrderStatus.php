@@ -34,4 +34,20 @@ enum OrderStatus: string
             self::Cancelled => 'slate',
         };
     }
+
+    /**
+     * Status berikutnya yang sah. Satu-satunya sumber aturan alur pesanan.
+     *
+     * @return list<self>
+     */
+    public function nextStatuses(): array
+    {
+        return match ($this) {
+            self::Pending => [self::Confirmed, self::InAssembly, self::Cancelled],
+            self::Confirmed => [self::InAssembly, self::Cancelled],
+            self::InAssembly => [self::Ready],
+            self::Ready => [self::Completed],
+            self::Completed, self::Cancelled => [],
+        };
+    }
 }

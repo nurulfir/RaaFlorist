@@ -16,13 +16,6 @@
     </div>
 </div>
 
-@if($errors->any())
-    <div class="alert alert-error">
-        <x-icon name="alert" :size="17" />
-        <div><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
-    </div>
-@endif
-
 <div class="kanban">
     @php
         $columns = [
@@ -80,7 +73,7 @@
                             <div class="bom-row" style="padding:7px 0">
                                 <span class="bom-name" style="font-weight:500">{{ $detail->material->name ?? '—' }}</span>
                                 <span class="bom-qty">
-                                    {{ rtrim(rtrim(number_format($detail->material_quantity_used, 2, ',', '.'), '0'), '.') }}
+                                    {{ jumlah($detail->material_quantity_used) }}
                                     {{ $detail->material->unit ?? '' }}
                                 </span>
                             </div>
@@ -121,7 +114,7 @@
                                 </button>
                             </form>
                         @else
-                            <span class="hint">Menunggu tindakan {{ $isOwner ? 'owner' : 'owner' }}.</span>
+                            <span class="hint">Menunggu tindakan owner.</span>
                         @endif
 
                         @can('print', $order)
@@ -158,7 +151,7 @@
                 <label class="label" for="material_id">Pilih Bahan</label>
                 <select class="select" id="material_id" name="material_id" required>
                     @foreach($materials as $material)
-                        <option value="{{ $material->id }}">{{ $material->name }} ({{ rtrim(rtrim(number_format($material->stock, 2, ',', '.'), '0'), '.') }} {{ $material->unit }})</option>
+                        <option value="{{ $material->id }}">{{ $material->name }} ({{ jumlah($material->stock) }} {{ $material->unit }})</option>
                     @endforeach
                 </select>
             </div>

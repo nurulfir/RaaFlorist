@@ -50,6 +50,8 @@ class DatabaseSeeder extends Seeder
             Product::firstOrCreate(['code' => $product['code']], $product);
         }
 
+        $this->call(ProductCatalogSeeder::class);
+
         if (Order::count() > 0) {
             return;
         }

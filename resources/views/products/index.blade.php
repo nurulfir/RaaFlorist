@@ -59,13 +59,13 @@
                             <span class="tag tag-amber"><x-icon name="clock" :size="12" /> Pre-Order</span>
                         @endif
                     </td>
-                    <td class="cell-muted">{{ $product->order_details_count ?? $product->orderDetails()->count() }} baris detail</td>
+                    <td class="cell-muted">{{ $product->order_details_count }} baris detail</td>
                     @can('create', App\Models\Product::class)
                         <td>
                             <div class="row" style="gap:6px">
                                 <a class="btn btn-secondary btn-sm" href="{{ route('products.edit', $product) }}"><x-icon name="edit" :size="14" /></a>
                                 <form method="POST" action="{{ route('products.destroy', $product) }}"
-                                      onsubmit="return confirm('Hapus produk {{ $product->name }}?')">
+                                      data-confirm="Hapus produk {{ $product->name }}?">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-soft btn-sm" type="submit"><x-icon name="trash" :size="14" /></button>
                                 </form>
@@ -80,6 +80,6 @@
         </table>
     </div>
 
-    <div class="pagination">{{ $products->links() }}</div>
+    {{ $products->links() }}
 </div>
 @endsection

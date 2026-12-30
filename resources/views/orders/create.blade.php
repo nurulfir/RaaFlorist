@@ -118,7 +118,7 @@
                                 <div class="cell-muted">{{ \App\Enums\MaterialCategory::from($material->category)->label() }}</div>
                             </div>
                             <span class="tag {{ $material->isLowStock() ? 'tag-rose' : 'tag-sage' }}">
-                                {{ rtrim(rtrim(number_format($material->stock, 2, ',', '.'), '0'), '.') }} {{ $material->unit }}
+                                {{ jumlah($material->stock) }} {{ $material->unit }}
                             </span>
                         </div>
                     @endforeach
@@ -138,11 +138,12 @@
     const form = document.getElementById('order-form');
     let groupSeq = 0;
 
+    const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const money = n => 'Rp ' + Number(n).toLocaleString('id-ID');
 
-    function materialRow(groupIndex, rowSeq) {
+    function materialRow() {
         const options = materials.map(m =>
-            `<option value="${m.id}" data-stock="${m.stock}" data-unit="${m.unit}">${m.name} — stok ${m.stock} ${m.unit}</option>`
+            `<option value="${m.id}" data-stock="${m.stock}" data-unit="${esc(m.unit)}">${esc(m.name)} — stok ${m.stock} ${esc(m.unit)}</option>`
         ).join('');
 
         return `
@@ -166,7 +167,7 @@
     function createGroup() {
         const index = groupSeq++;
         const productOptions = products.map(p =>
-            `<option value="${p.id}" data-price="${p.price}">${p.name} — ${money(p.price)}</option>`
+            `<option value="${p.id}" data-price="${p.price}">${esc(p.name)} — ${money(p.price)}</option>`
         ).join('');
 
         const wrapper = document.createElement('div');

@@ -4,12 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Material;
 use App\Models\Order;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(): View
     {
         $this->authorize('viewDashboard');
 
@@ -22,10 +21,10 @@ class DashboardController extends Controller
             'total_orders' => (clone $monthOrders)->count(),
             'revenue' => (float) (clone $monthOrders)->where('status', '!=', 'cancelled')->sum('total_amount'),
             'in_production' => Order::whereIn('status', ['confirmed', 'in_assembly'])->count(),
-            'low_stock' => Material::whereColumn('stock', '<=', 'min_stock')->count(),
+            'low_stock' => Material::lowStock()->count(),
         ];
 
-        $lowStock = Material::whereColumn('stock', '<=', 'min_stock')
+        $lowStock = Material::lowStock()
             ->orderByRaw('stock / NULLIF(min_stock, 0) asc')
             ->get();
 

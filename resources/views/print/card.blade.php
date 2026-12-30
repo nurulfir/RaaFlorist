@@ -35,11 +35,11 @@
         </div>
     </div>
 
-    <div class="row" style="justify-content:center;gap:10px;margin-top:26px" class="no-print">
-        <button class="btn btn-primary btn-sm no-print" onclick="window.print()">
+    <div class="row no-print" style="justify-content:center;gap:10px;margin-top:26px">
+        <button class="btn btn-primary btn-sm" onclick="window.print()">
             <x-icon name="printer" :size="15" /> Cetak Kartu Ucapan
         </button>
-        <a class="btn btn-secondary btn-sm no-print" href="{{ route('print.invoice', $order) }}">
+        <a class="btn btn-secondary btn-sm" href="{{ route('print.invoice', $order) }}">
             <x-icon name="file" :size="15" /> Lihat Invoice
         </a>
     </div>

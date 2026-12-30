@@ -8,12 +8,12 @@ use Illuminate\View\View;
 class PrintController extends Controller
 {
     /** FR-07: daftar dokumen siap cetak (invoice & kartu ucapan). */
-    public function index()
+    public function index(): View
     {
-        $this->authorize('viewAny', \App\Models\Order::class);
+        $this->authorize('viewAny', Order::class);
 
         return view('print.index', [
-            'orders' => \App\Models\Order::with(['details.product'])->latest()->paginate(10),
+            'orders' => Order::with(['details.product'])->latest()->paginate(10),
         ]);
     }
 

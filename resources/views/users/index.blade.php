@@ -36,7 +36,7 @@
                             <td>
                                 <span class="tag {{ $user->isOwner() ? 'tag-sage' : 'tag-amber' }}">{{ $user->roleLabel() }}</span>
                             </td>
-                            <td class="cell-muted">{{ optional($user->logins()->latest('login_at')->first())->login_at?->format('d M Y H:i') ?? 'Belum pernah' }}</td>
+                            <td class="cell-muted">{{ $user->logins_max_login_at?->format('d M Y H:i') ?? 'Belum pernah' }}</td>
                         </tr>
                     @endforeach
                     </tbody>

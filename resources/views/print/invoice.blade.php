@@ -3,13 +3,6 @@
 @section('title', 'Invoice '.$order->order_number)
 
 @section('content')
-@php
-    $hpp = 0;
-    foreach ($order->details as $d) {
-        $hpp += $d->material_quantity_used * ($d->material->cost_price ?? 0);
-    }
-@endphp
-
 <div class="print-sheet card">
     <div class="invoice-head">
         <div>
@@ -27,11 +20,11 @@
         </div>
         <div class="invoice-meta">
             <div class="section-label">Faktur Penjualan</div>
-            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;margin-top:6px">INV/{{ now()->format('Ymd') }}/{{ $order->order_number }}</div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;margin-top:6px">INV/{{ $order->created_at->format('Ymd') }}/{{ $order->order_number }}</div>
             <div class="muted" style="margin-top:6px">{{ $order->created_at->format('d M Y, H:i') }} WIB</div>
             <div style="margin-top:8px">
                 <span class="tag {{ $order->status === 'completed' ? 'tag-sage' : 'tag-amber' }}">
-                    STATUS: {{ strtoupper(\App\Enums\OrderStatus::from($order->status)->label()) }}
+                    STATUS: {{ strtoupper($order->statusEnum()->label()) }}
                 </span>
             </div>
         </div>
@@ -75,7 +68,7 @@
                         </div>
                     </td>
                     <td>
-                        {{ rtrim(rtrim(number_format($detail->material_quantity_used, 2, ',', '.'), '0'), '.') }}
+                        {{ jumlah($detail->material_quantity_used) }}
                         {{ $detail->material->unit ?? '' }}
                     </td>
                     <td class="money">{{ rupiah($detail->unit_price) }}</td>
@@ -92,7 +85,6 @@
             <p style="margin-top:6px">
                 {{ $order->greeting_card_text ? 'Kartu ucapan: "'.$order->greeting_card_text.'"' : 'Terima kasih telah berbelanja di Raaflorist.' }}
             </p>
-            <p style="margin-top:10px">Estimasi HPP bahan terpakai: <strong>{{ rupiah($hpp) }}</strong></p>
         </div>
 
         <div style="text-align:right;min-width:260px">

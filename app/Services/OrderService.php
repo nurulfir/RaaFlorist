@@ -8,7 +8,6 @@ use App\Models\Material;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class OrderService
@@ -20,8 +19,6 @@ class OrderService
     public function createOrder(array $data, User $creator): Order
     {
         return DB::transaction(function () use ($data, $creator) {
-            $details = collect($data['details']);
-
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
                 'customer_name' => $data['customer_name'],
@@ -35,8 +32,7 @@ class OrderService
 
             $total = 0;
 
-            foreach ($details as $index => $line) {
-                $material = Material::findOrFail($line['material_id']);
+            foreach ($data['details'] as $line) {
                 $isMain = (bool) ($line['is_main'] ?? false);
                 $quantityProduct = max(1, (int) ($line['quantity_product'] ?? 1));
                 $linePrice = max(0, (float) ($line['unit_price'] ?? 0));
@@ -45,7 +41,7 @@ class OrderService
 
                 $order->details()->create([
                     'product_id' => $line['product_id'] ?? null,
-                    'material_id' => $material->id,
+                    'material_id' => $line['material_id'],
                     'quantity_product' => $quantityProduct,
                     'material_quantity_used' => (float) $line['material_quantity_used'],
                     'unit_price' => $isMain ? $linePrice : 0,
@@ -70,14 +66,17 @@ class OrderService
     public function confirm(Order $order): Order
     {
         return DB::transaction(function () use ($order) {
-            if (! in_array($order->status, [OrderStatus::Pending->value, OrderStatus::Cancelled->value], true)) {
-                return $order;
-            }
+            $this->lockOrder($order);
 
             if ($order->status === OrderStatus::Cancelled->value) {
                 throw ValidationException::withMessages([
                     'status' => 'Pesanan yang dibatalkan tidak dapat dikonfirmasi.',
                 ]);
+            }
+
+            // Sudah dikonfirmasi sebelumnya: stok tidak boleh dipotong lagi.
+            if ($order->status !== OrderStatus::Pending->value) {
+                return $order;
             }
 
             $this->deductStock($order);
@@ -89,37 +88,47 @@ class OrderService
     }
 
     /**
-     * Pindahkan status pesanan sesuai alur:
-     * pending -> confirmed/in_assembly (potong stok) -> in_assembly -> ready -> completed.
+     * Pindahkan status sesuai OrderStatus::nextStatuses(). Stok dipotong
+     * saat pesanan keluar dari pending menuju confirmed/in_assembly.
      */
-    public function transition(Order $order, string $next): Order
+    public function transition(Order $order, OrderStatus $next): Order
     {
-        $allowed = match ($order->status) {
-            OrderStatus::Pending->value => [OrderStatus::Confirmed->value, OrderStatus::InAssembly->value, OrderStatus::Cancelled->value],
-            OrderStatus::Confirmed->value => [OrderStatus::InAssembly->value, OrderStatus::Cancelled->value],
-            OrderStatus::InAssembly->value => [OrderStatus::Ready->value],
-            OrderStatus::Ready->value => [OrderStatus::Completed->value],
-            default => [],
-        };
-
-        if (! in_array($next, $allowed, true)) {
-            throw ValidationException::withMessages([
-                'status' => "Transisi status dari '{$order->status}' ke '{$next}' tidak diizinkan.",
-            ]);
-        }
-
         return DB::transaction(function () use ($order, $next) {
-            $needsDeduction = $order->status === OrderStatus::Pending->value
-                && in_array($next, [OrderStatus::Confirmed->value, OrderStatus::InAssembly->value], true);
+            $this->lockOrder($order);
 
-            if ($needsDeduction) {
+            $current = $order->statusEnum();
+
+            if (! in_array($next, $current->nextStatuses(), true)) {
+                throw ValidationException::withMessages([
+                    'status' => "Transisi status dari '{$current->label()}' ke '{$next->label()}' tidak diizinkan.",
+                ]);
+            }
+
+            if ($current === OrderStatus::Pending && $next !== OrderStatus::Cancelled) {
                 $this->deductStock($order);
             }
 
-            $order->update(['status' => $next]);
+            // Belum dirakit, jadi bahan yang sudah dipotong kembali ke stok.
+            if ($current === OrderStatus::Confirmed && $next === OrderStatus::Cancelled) {
+                $this->restoreStock($order);
+            }
+
+            $order->update(['status' => $next->value]);
 
             return $order->fresh(['details.material']);
         });
+    }
+
+    /**
+     * Kunci baris pesanan lalu muat ulang statusnya, agar dua permintaan
+     * bersamaan tidak memotong stok dua kali.
+     */
+    protected function lockOrder(Order $order): void
+    {
+        $order->setRawAttributes(
+            Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail()->getAttributes(),
+            true
+        );
     }
 
     /**
@@ -132,6 +141,7 @@ class OrderService
         $materialIds = $order->details->pluck('material_id')->unique()->values();
 
         $materials = Material::whereIn('id', $materialIds)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id');
@@ -172,17 +182,24 @@ class OrderService
         }
     }
 
+    protected function restoreStock(Order $order): void
+    {
+        // Urut id agar urutan penguncian konsisten antar transaksi.
+        $returned = $order->details->groupBy('material_id')->sortKeys();
+
+        foreach ($returned as $materialId => $details) {
+            $material = Material::whereKey($materialId)->lockForUpdate()->first();
+            $material->stock = round($material->stock + $details->sum('material_quantity_used'), 2);
+            $material->save();
+        }
+    }
+
     /**
      * Penyesuaian stok bahan rusak/layu yang dilaporkan florist (FR-06).
      */
-    public function reportSpoilage(Material $material, float $quantity, string $reason): Material
+    public function reportSpoilage(Material $material, float $quantity): Material
     {
-        Validator::make(
-            ['quantity' => $quantity],
-            ['quantity' => ['required', 'numeric', 'gt:0']]
-        )->validate();
-
-        return DB::transaction(function () use ($material, $quantity, $reason) {
+        return DB::transaction(function () use ($material, $quantity) {
             $locked = Material::where('id', $material->id)->lockForUpdate()->first();
 
             if ($locked->stock < $quantity) {

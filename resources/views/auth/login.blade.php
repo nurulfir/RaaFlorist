@@ -70,11 +70,13 @@
                 </button>
             </form>
 
+            @unless(app()->isProduction())
             <div class="demo-box">
                 Akun demo:<br>
                 Owner — <code>owner@raaflorist.id</code> / <code>password</code><br>
                 Florist — <code>florist@raaflorist.id</code> / <code>password</code>
             </div>
+            @endunless
         </div>
     </div>
 </div>

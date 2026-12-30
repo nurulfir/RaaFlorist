@@ -2,10 +2,6 @@
 
 @section('title', 'Detail Pesanan '.$order->order_number)
 
-@php
-    $st = \App\Enums\OrderStatus::from($order->status);
-@endphp
-
 @section('content')
 <div class="page-head">
     <div>
@@ -13,7 +9,7 @@
         <h1 class="page-title">{{ $order->order_number }}</h1>
         <p class="page-sub">
             Dibuat {{ $order->created_at->format('d M Y H:i') }} oleh {{ $order->creator?->name ?? '—' }}
-            · <span class="tag tag-{{ $st->tone() }}">{{ $st->label() }}</span>
+            · <x-order-status :status="$order->statusEnum()" />
         </p>
     </div>
     <div class="page-actions">
@@ -22,13 +18,6 @@
         <a class="btn btn-secondary" href="{{ route('print.card', $order) }}"><x-icon name="gift" :size="16" /> Kartu Ucapan</a>
     </div>
 </div>
-
-@if($errors->any())
-    <div class="alert alert-error">
-        <x-icon name="alert" :size="17" />
-        <div><strong>Gagal memproses:</strong><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
-    </div>
-@endif
 
 <div class="grid-main">
     <div class="stack">
@@ -77,7 +66,7 @@
                                 </div>
                             </td>
                             <td class="cell-strong">
-                                {{ rtrim(rtrim(number_format($detail->material_quantity_used, 2, ',', '.'), '0'), '.') }}
+                                {{ jumlah($detail->material_quantity_used) }}
                                 {{ $detail->material->unit ?? '' }}
                             </td>
                             <td class="money">{{ rupiah($detail->unit_price) }}</td>
@@ -118,7 +107,7 @@
         <div class="card">
             <div class="card-head">
                 <div class="card-title">Status &amp; Aksi</div>
-                <span class="tag tag-{{ $st->tone() }}">{{ $st->label() }}</span>
+                <x-order-status :status="$order->statusEnum()" />
             </div>
 
             @if($order->status === 'pending')
@@ -131,14 +120,14 @@
                 <p class="hint mt-4">FR-05: stok bahan dipotong atomik dengan <code>lockForUpdate()</code>; diblokir bila stok tidak mencukupi.</p>
             @endif
 
-            @if(count($nextStatuses) > 0 && ($order->status !== 'pending' || auth()->user()->isFlorist()))
+            @if(count($nextStatuses) > 0 && $order->status !== 'pending')
                 <hr class="divider">
                 <form method="POST" action="{{ route('orders.transition', $order) }}" class="field">
                     @csrf
                     <label class="label" for="status">Pindahkan Status</label>
                     <select class="select" id="status" name="status">
                         @foreach($nextStatuses as $next)
-                            <option value="{{ $next }}">{{ \App\Enums\OrderStatus::from($next)->label() }}</option>
+                            <option value="{{ $next->value }}">{{ $next->label() }}</option>
                         @endforeach
                     </select>
                     <button class="btn btn-secondary btn-block mt-4" type="submit" style="margin-top:12px">
@@ -153,13 +142,12 @@
         <div class="card">
             <div class="card-head"><div class="card-title">Alur Status</div></div>
             <div class="timeline">
-                @foreach(['pending', 'confirmed', 'in_assembly', 'ready', 'completed'] as $step)
-                    @php
-                        $orderStates = ['pending', 'confirmed', 'in_assembly', 'ready', 'completed'];
-                        $currentIndex = array_search($order->status, $orderStates, true);
-                        $stepIndex = array_search($step, $orderStates, true);
-                        $done = $order->status !== 'cancelled' && $currentIndex !== false && $stepIndex <= $currentIndex;
-                    @endphp
+                @php
+                    $steps = ['pending', 'confirmed', 'in_assembly', 'ready', 'completed'];
+                    $currentIndex = array_search($order->status, $steps, true);
+                @endphp
+                @foreach($steps as $stepIndex => $step)
+                    @php $done = $currentIndex !== false && $stepIndex <= $currentIndex; @endphp
                     <div class="tl-item">
                         <span class="tl-dot {{ $done ? '' : 'dim' }}"></span>
                         <div class="tl-body">
@@ -181,13 +169,9 @@
 
         <div class="card">
             <div class="card-head"><div class="card-title">Estimasi HPP Bahan</div><span class="tag tag-amber">Owner Only</span></div>
-            @php
-                $hpp = 0;
-                foreach ($order->details as $d) { $hpp += $d->material_quantity_used * ($d->material->cost_price ?? 0); }
-            @endphp
             <div class="total-box">
-                <div class="total-line"><span>Estimasi HPP bahan terpakai</span><strong>{{ rupiah($hpp) }}</strong></div>
-                <div class="total-line"><span>Estimasi laba kotor</span><strong>{{ rupiah($order->total_amount - $hpp) }}</strong></div>
+                <div class="total-line"><span>Estimasi HPP bahan terpakai</span><strong>{{ rupiah($order->materialCost()) }}</strong></div>
+                <div class="total-line"><span>Estimasi laba kotor</span><strong>{{ rupiah($order->grossProfit()) }}</strong></div>
             </div>
         </div>
     </div>

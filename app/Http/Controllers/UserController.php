@@ -17,7 +17,11 @@ class UserController extends Controller
         $this->authorize('viewAny', User::class);
 
         return view('users.index', [
-            'users' => User::orderBy('role')->orderBy('name')->get(),
+            'users' => User::withMax('logins', 'login_at')
+                ->withCasts(['logins_max_login_at' => 'datetime'])
+                ->orderBy('role')
+                ->orderBy('name')
+                ->get(),
             'logins' => Login::with('user')->latest('login_at')->take(25)->get(),
         ]);
     }

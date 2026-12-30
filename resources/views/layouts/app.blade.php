@@ -4,19 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') · Raaflorist</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <script>
-        (function () {
-            var t = null;
-            try { t = localStorage.getItem('raaflorist-theme'); } catch (e) {}
-            if (t === 'dark' || t === 'light') {
-                document.documentElement.setAttribute('data-theme', t);
-            }
-        })();
-    </script>
+    @include('layouts.partials.assets')
+    @include('layouts.partials.theme-init')
 </head>
 <body>
 <div class="app">
@@ -32,23 +21,26 @@
         <nav class="nav">
             @php
                 $owner = auth()->user()?->isOwner();
-                $nav = [
-                    ['label' => 'Main', 'items' => array_values(array_filter([
-                        $owner ? ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'home'] : null,
-                        $owner ? ['route' => 'orders.index', 'label' => 'Pesanan', 'icon' => 'clipboard'] : null,
-                        $owner ? ['route' => 'orders.create', 'label' => 'Buat Pesanan Baru', 'icon' => 'plus-circle'] : null,
-                        ! $owner ? ['route' => 'production.index', 'label' => 'Papan Produksi', 'icon' => 'grid'] : null,
-                    ]))],
+                $nav = $owner ? [
+                    ['label' => 'Main', 'items' => [
+                        ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'home'],
+                        ['route' => 'orders.index', 'label' => 'Pesanan', 'icon' => 'clipboard'],
+                        ['route' => 'orders.create', 'label' => 'Buat Pesanan Baru', 'icon' => 'plus-circle'],
+                    ]],
                     ['label' => 'Operasional', 'items' => [
                         ['route' => 'production.index', 'label' => 'Manajemen Produksi', 'icon' => 'grid'],
                         ['route' => 'products.index', 'label' => 'Katalog Buket', 'icon' => 'flower'],
                         ['route' => 'materials.index', 'label' => 'Inventaris Bahan', 'icon' => 'box'],
                     ]],
-                    ['label' => 'Bisnis & Tim', 'items' => array_values(array_filter([
-                        $owner ? ['route' => 'reports.index', 'label' => 'Laporan & Keuangan', 'icon' => 'chart'] : null,
-                        $owner ? ['route' => 'users.index', 'label' => 'Manajemen Pengguna', 'icon' => 'users'] : null,
-                        $owner ? ['route' => 'documents.index', 'label' => 'Dokumen Cetak', 'icon' => 'printer'] : null,
-                    ]))],
+                    ['label' => 'Bisnis & Tim', 'items' => [
+                        ['route' => 'reports.index', 'label' => 'Laporan & Keuangan', 'icon' => 'chart'],
+                        ['route' => 'users.index', 'label' => 'Manajemen Pengguna', 'icon' => 'users'],
+                        ['route' => 'documents.index', 'label' => 'Dokumen Cetak', 'icon' => 'printer'],
+                    ]],
+                ] : [
+                    ['label' => 'Operasional', 'items' => [
+                        ['route' => 'production.index', 'label' => 'Papan Produksi', 'icon' => 'grid'],
+                    ]],
                 ];
             @endphp
 
@@ -87,10 +79,12 @@
 
     <div class="main">
         <header class="topbar">
-            <form class="search" action="{{ route('orders.index') }}" method="GET">
-                <x-icon name="search" :size="17" />
-                <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari pesanan, pelanggan, bahan bunga...">
-            </form>
+            @if($owner)
+                <form class="search" action="{{ route('orders.index') }}" method="GET">
+                    <x-icon name="search" :size="17" />
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari nomor pesanan atau pelanggan...">
+                </form>
+            @endif
             <div class="topbar-spacer"></div>
             <div class="date-chip">
                 <x-icon name="calendar" :size="15" />
@@ -121,7 +115,7 @@
                 <div class="alert alert-error" style="margin-top:14px">
                     <x-icon name="alert" :size="17" />
                     <div>
-                        <strong>Terjadi kesalahan validasi:</strong>
+                        <strong>Gagal memproses:</strong>
                         <ul>
                             @foreach($errors->all() as $error)
                                 <li>{{ $error }}</li>

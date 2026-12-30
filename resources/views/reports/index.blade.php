@@ -70,7 +70,7 @@
             <div class="card-title">Tabel Rincian Transaksi &amp; Keuntungan per Pesanan</div>
             <div class="card-desc">Selisih harga jual dengan akumulasi pemakaian bahan baku (BOM)</div>
         </div>
-        <span class="tag tag-sage">{{ $orders->count() }} transaksi</span>
+        <span class="tag tag-sage">{{ $orders->count() }} dari {{ $orderCount }} transaksi</span>
     </div>
 
     <div class="table-wrap">
@@ -90,10 +90,7 @@
             <tbody>
             @forelse($orders as $order)
                 @php
-                    $orderHpp = 0;
-                    foreach ($order->details as $d) {
-                        $orderHpp += $d->material_quantity_used * ($d->material->cost_price ?? 0);
-                    }
+                    $orderHpp = $order->materialCost();
                     $profit = $order->total_amount - $orderHpp;
                     $m = $order->total_amount > 0 ? round(($profit / $order->total_amount) * 100, 1) : 0;
                 @endphp

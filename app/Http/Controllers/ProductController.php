@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -13,7 +14,7 @@ class ProductController extends Controller
     {
         $this->authorize('viewAny', Product::class);
 
-        $query = Product::query()->orderBy('name');
+        $query = Product::withCount('orderDetails')->orderBy('name');
 
         if ($request->filled('q')) {
             $q = mb_strtolower($request->string('q'));
@@ -72,7 +73,7 @@ class ProductController extends Controller
     protected function validated(Request $request): array
     {
         $data = $request->validate([
-            'code' => ['required', 'string', 'max:100', 'unique:products,code' . ($request->route('product') ? ',' . $request->route('product')->id : '')],
+            'code' => ['required', 'string', 'max:100', Rule::unique('products', 'code')->ignore($request->route('product'))],
             'name' => ['required', 'string', 'max:255'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'is_ready_stock' => ['nullable', 'boolean'],

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Exceptions\InsufficientStockException;
+use App\Http\Controllers\Concerns\TransitionsOrderStatus;
 use App\Models\Material;
 use App\Models\Order;
 use App\Models\Product;
@@ -11,13 +12,12 @@ use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class OrderController extends Controller
 {
+    use TransitionsOrderStatus;
+
     public function __construct(protected OrderService $orders)
     {
     }
@@ -28,10 +28,10 @@ class OrderController extends Controller
 
         $status = $request->string('status')->toString();
 
-        $query = Order::with(['details.product', 'details.material'])
+        $query = Order::with(['details.product'])
             ->orderBy('delivery_date');
 
-        if (in_array($status, array_column(OrderStatus::cases(), 'value'), true)) {
+        if (OrderStatus::tryFrom($status) !== null) {
             $query->where('status', $status);
         }
 
@@ -59,7 +59,7 @@ class OrderController extends Controller
         $this->authorize('create', Order::class);
 
         return view('orders.create', [
-            'products' => Product::orderBy('name')->get(),
+            'products' => Product::all()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
             'materials' => Material::orderBy('name')->get(),
         ]);
     }
@@ -112,11 +112,11 @@ class OrderController extends Controller
 
         return view('orders.show', [
             'order' => $order,
-            'nextStatuses' => $this->allowedTransitions($order),
+            'nextStatuses' => $order->statusEnum()->nextStatuses(),
         ]);
     }
 
-    public function confirm(Request $request, Order $order): RedirectResponse
+    public function confirm(Order $order): RedirectResponse
     {
         $this->authorize('confirm', $order);
 
@@ -127,35 +127,5 @@ class OrderController extends Controller
         }
 
         return back()->with('success', "Pesanan {$order->order_number} dikonfirmasi. Stok bahan baku dipotong otomatis.");
-    }
-
-    public function transition(Request $request, Order $order): RedirectResponse
-    {
-        $data = $request->validate([
-            'status' => ['required', Rule::in(array_column(OrderStatus::cases(), 'value'))],
-        ]);
-
-        if (! Gate::forUser($request->user())->allows('transition', [$order, $data['status']])) {
-            throw new AccessDeniedHttpException('Anda tidak memiliki akses memindahkan status pesanan ini.');
-        }
-
-        try {
-            $this->orders->transition($order, $data['status']);
-        } catch (InsufficientStockException $e) {
-            return back()->withErrors(['status' => $e->getMessage()]);
-        }
-
-        return back()->with('success', "Status pesanan {$order->order_number} diperbarui menjadi {$data['status']}.");
-    }
-
-    protected function allowedTransitions(Order $order): array
-    {
-        return match ($order->status) {
-            OrderStatus::Pending->value => ['confirmed', 'in_assembly', 'cancelled'],
-            OrderStatus::Confirmed->value => ['in_assembly', 'cancelled'],
-            OrderStatus::InAssembly->value => ['ready'],
-            OrderStatus::Ready->value => ['completed'],
-            default => [],
-        };
     }
 }

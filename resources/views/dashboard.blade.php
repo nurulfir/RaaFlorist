@@ -109,8 +109,7 @@
                         </td>
                         <td class="money">{{ rupiah($order->total_amount) }}</td>
                         <td>
-                            @php $st = \App\Enums\OrderStatus::from($order->status); @endphp
-                            <span class="tag tag-{{ $st->tone() }}">{{ $st->label() }}</span>
+                            <x-order-status :status="$order->statusEnum()" />
                         </td>
                     </tr>
                 @empty
@@ -134,9 +133,7 @@
                         <div class="tl-body">
                             <div class="row-between">
                                 <span class="tl-time">{{ $order->delivery_date->format('H:i') }} WIB</span>
-                                <span class="tag tag-{{ \App\Enums\OrderStatus::from($order->status)->tone() }}">
-                                    {{ \App\Enums\OrderStatus::from($order->status)->label() }}
-                                </span>
+                                <x-order-status :status="$order->statusEnum()" />
                             </div>
                             <div class="tl-no">{{ $order->order_number }}</div>
                             <div class="tl-meta">{{ $order->customer_name }} · {{ $order->productName() }}</div>
@@ -160,7 +157,7 @@
                     <div class="alert-item">
                         <div>
                             <div class="t"><span class="badge-dot red"></span> {{ $material->name }}</div>
-                            <div class="s">Sisa {{ rtrim(rtrim(number_format($material->stock, 2, ',', '.'), '0'), '.') }} {{ $material->unit }} (Min. {{ rtrim(rtrim(number_format($material->min_stock, 2, ',', '.'), '0'), '.') }} {{ $material->unit }})</div>
+                            <div class="s">Sisa {{ jumlah($material->stock) }} {{ $material->unit }} (Min. {{ jumlah($material->min_stock) }} {{ $material->unit }})</div>
                         </div>
                         <a href="{{ route('materials.index', ['status' => 'kritis']) }}" class="btn btn-sm">Pesan Ulang</a>
                     </div>

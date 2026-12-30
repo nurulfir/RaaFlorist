@@ -101,14 +101,14 @@
                     <td class="cell-muted">{{ $material->unit }}</td>
                     <td>
                         <div class="cell-strong" style="color:{{ $material->isLowStock() ? 'var(--danger)' : 'inherit' }}">
-                            {{ rtrim(rtrim(number_format($material->stock, 2, ',', '.'), '0'), '.') }} {{ $material->unit }}
+                            {{ jumlah($material->stock) }} {{ $material->unit }}
                         </div>
                         @php $pct = $material->min_stock > 0 ? min(100, ($material->stock / ($material->min_stock * 2)) * 100) : 100; @endphp
                         <div class="bar {{ $material->isLowStock() ? 'low' : '' }}" style="margin-top:6px">
                             <i style="width:{{ $pct }}%"></i>
                         </div>
                     </td>
-                    <td class="cell-muted">{{ rtrim(rtrim(number_format($material->min_stock, 2, ',', '.'), '0'), '.') }} {{ $material->unit }}</td>
+                    <td class="cell-muted">{{ jumlah($material->min_stock) }} {{ $material->unit }}</td>
                     <td class="money">{{ rupiah($material->cost_price) }}/{{ $material->unit }}</td>
                     <td>
                         @if($material->status() === 'kritis')
@@ -124,7 +124,7 @@
                             <div class="row" style="gap:6px">
                                 <a class="btn btn-secondary btn-sm" href="{{ route('materials.edit', $material) }}"><x-icon name="edit" :size="14" /></a>
                                 <form method="POST" action="{{ route('materials.destroy', $material) }}"
-                                      onsubmit="return confirm('Hapus bahan {{ $material->name }}?')">
+                                      data-confirm="Hapus bahan {{ $material->name }}?">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-soft btn-sm" type="submit"><x-icon name="trash" :size="14" /></button>
                                 </form>
@@ -139,6 +139,6 @@
         </table>
     </div>
 
-    <div class="pagination">{{ $materials->links() }}</div>
+    {{ $materials->links() }}
 </div>
 @endsection

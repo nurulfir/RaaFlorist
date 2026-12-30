@@ -26,13 +26,7 @@ class ReportController extends Controller
 
         $revenue = (float) $orders->sum('total_amount');
 
-        $hpp = 0.0;
-        foreach ($orders as $order) {
-            foreach ($order->details as $detail) {
-                $hpp += $detail->material_quantity_used * ($detail->material->cost_price ?? 0);
-            }
-        }
-
+        $hpp = (float) $orders->sum(fn (Order $order) => $order->materialCost());
         $grossProfit = $revenue - $hpp;
         $margin = $revenue > 0 ? round(($grossProfit / $revenue) * 100, 1) : 0;
 

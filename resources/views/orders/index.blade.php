@@ -42,7 +42,6 @@
             <tbody>
             @forelse($orders as $order)
                 @php
-                    $st = \App\Enums\OrderStatus::from($order->status);
                     $isUrgent = $order->delivery_date->isPast() && ! in_array($order->status, ['completed', 'cancelled'], true);
                 @endphp
                 <tr>
@@ -61,7 +60,7 @@
                         <div class="cell-muted">{{ $isUrgent ? 'Lewat jadwal' : $order->delivery_date->diffForHumans() }}</div>
                     </td>
                     <td class="money">{{ rupiah($order->total_amount) }}</td>
-                    <td><span class="tag tag-{{ $st->tone() }}">{{ $st->label() }}</span></td>
+                    <td><x-order-status :status="$order->statusEnum()" /></td>
                     <td>
                         <a class="btn btn-secondary btn-sm" href="{{ route('orders.show', $order) }}">
                             <x-icon name="eye" :size="14" /> Detail
@@ -75,6 +74,6 @@
         </table>
     </div>
 
-    <div class="pagination">{{ $orders->links() }}</div>
+    {{ $orders->links() }}
 </div>
 @endsection
