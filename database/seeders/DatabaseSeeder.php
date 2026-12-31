@@ -50,6 +50,8 @@ class DatabaseSeeder extends Seeder
             Product::firstOrCreate(['code' => $product['code']], $product);
         }
 
+        $this->call(ProductCatalogSeeder::class);
+
         if (Order::count() > 0) {
             return;
         }
@@ -106,7 +108,7 @@ class DatabaseSeeder extends Seeder
             'customer_phone' => $payload['customer_phone'],
             'delivery_date' => $payload['delivery_date'],
             'greeting_card_text' => $payload['greeting_card_text'],
-            'status' => $payload['status'],
+            'status' => 'pending', // confirm() di bawah yang memotong stok & mengubah status
             'total_amount' => $subtotalMain,
             'created_by' => $creator->id,
         ]);

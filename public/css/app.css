@@ -410,6 +410,8 @@ table.table { width: 100%; border-collapse: collapse; }
   background: var(--surface-alt); border: 1px solid var(--border);
   display: grid; place-items: center; color: var(--primary-ink); flex: 0 0 44px;
 }
+.thumb-photo { width: 60px; height: 76px; flex-basis: 60px; overflow: hidden; }
+.thumb-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .row-flex { display: flex; align-items: center; gap: 12px; }
 
 /* ---------------- Tabs ---------------- */

@@ -59,7 +59,7 @@ class OrderController extends Controller
         $this->authorize('create', Order::class);
 
         return view('orders.create', [
-            'products' => Product::orderBy('name')->get(),
+            'products' => Product::orderBy('category')->orderBy('code')->get(),
             'materials' => Material::orderBy('name')->get(),
         ]);
     }
