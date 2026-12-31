@@ -44,6 +44,17 @@
             </div>
 
             <div class="field" style="grid-column:1/-1">
+                <label class="label" for="category">Kategori</label>
+                <select class="select" id="category" name="category">
+                    <option value="">— Tanpa kategori —</option>
+                    @foreach(\App\Enums\ProductCategory::cases() as $category)
+                        <option value="{{ $category->value }}" @selected(old('category', $product->category?->value) === $category->value)>{{ $category->label() }}</option>
+                    @endforeach
+                </select>
+                @error('category') <span class="error-text">{{ $message }}</span> @enderror
+            </div>
+
+            <div class="field" style="grid-column:1/-1">
                 <label class="checkline">
                     <input type="checkbox" name="is_ready_stock" value="1" @checked(old('is_ready_stock', $product->is_ready_stock ?? true))>
                     <span>Penanda status <strong>stok siap jual</strong> (ready stock)</span>

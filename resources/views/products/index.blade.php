@@ -18,10 +18,25 @@
     </div>
 </div>
 
+<div class="tabs" style="margin-bottom:18px">
+    <a class="tab {{ $activeCategory === null ? 'active' : '' }}" href="{{ route('products.index', array_filter(['q' => request('q')])) }}">
+        Semua <span class="count">{{ $totalProducts }}</span>
+    </a>
+    @foreach(\App\Enums\ProductCategory::cases() as $category)
+        <a class="tab {{ $activeCategory === $category ? 'active' : '' }}"
+           href="{{ route('products.index', array_filter(['category' => $category->value, 'q' => request('q')])) }}">
+            {{ $category->label() }} <span class="count">{{ $categoryCounts->get($category->value, 0) }}</span>
+        </a>
+    @endforeach
+</div>
+
 <div class="card">
     <div class="row-between" style="margin-bottom:16px">
         <form class="search" style="width:340px" method="GET" action="{{ route('products.index') }}">
             <x-icon name="search" :size="16" />
+            @if($activeCategory)
+                <input type="hidden" name="category" value="{{ $activeCategory->value }}">
+            @endif
             <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari nama buket atau kode SKU...">
         </form>
         <span class="small muted">{{ $products->total() }} produk terdaftar</span>
@@ -46,8 +61,19 @@
                 <tr>
                     <td>
                         <div class="row-flex">
-                            <div class="thumb"><x-icon name="flower" :size="18" /></div>
-                            <span class="cell-strong">{{ $product->name }}</span>
+                            @if($product->imageUrl())
+                                <a class="thumb thumb-photo" href="{{ $product->imageUrl() }}" target="_blank" title="Lihat foto">
+                                    <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" loading="lazy">
+                                </a>
+                            @else
+                                <div class="thumb"><x-icon name="flower" :size="18" /></div>
+                            @endif
+                            <div>
+                                <div class="cell-strong">{{ $product->name }}</div>
+                                @if($product->category)
+                                    <div class="cell-muted">{{ $product->category->label() }}</div>
+                                @endif
+                            </div>
                         </div>
                     </td>
                     <td><span class="tag tag-outline">{{ $product->code }}</span></td>
@@ -59,7 +85,7 @@
                             <span class="tag tag-amber"><x-icon name="clock" :size="12" /> Pre-Order</span>
                         @endif
                     </td>
-                    <td class="cell-muted">{{ $product->order_details_count ?? $product->orderDetails()->count() }} baris detail</td>
+                    <td class="cell-muted">{{ $product->order_details_count }} baris detail</td>
                     @can('create', App\Models\Product::class)
                         <td>
                             <div class="row" style="gap:6px">

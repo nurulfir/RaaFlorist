@@ -47,7 +47,8 @@ class OrderService
                     'product_id' => $line['product_id'] ?? null,
                     'material_id' => $material->id,
                     'quantity_product' => $quantityProduct,
-                    'material_quantity_used' => (float) $line['material_quantity_used'],
+                    // Input form = kebutuhan per buket; yang disimpan = total terpakai.
+                    'material_quantity_used' => round((float) $line['material_quantity_used'] * $quantityProduct, 2),
                     'unit_price' => $isMain ? $linePrice : 0,
                     'subtotal' => $subtotal,
                     'custom_notes' => $line['custom_notes'] ?? null,
@@ -70,6 +71,8 @@ class OrderService
     public function confirm(Order $order): Order
     {
         return DB::transaction(function () use ($order) {
+            $order = $this->lockOrder($order);
+
             if (! in_array($order->status, [OrderStatus::Pending->value, OrderStatus::Cancelled->value], true)) {
                 return $order;
             }
@@ -91,29 +94,36 @@ class OrderService
     /**
      * Pindahkan status pesanan sesuai alur:
      * pending -> confirmed/in_assembly (potong stok) -> in_assembly -> ready -> completed.
+     * Pembatalan pesanan confirmed mengembalikan stok yang sudah dipotong.
      */
     public function transition(Order $order, string $next): Order
     {
-        $allowed = match ($order->status) {
-            OrderStatus::Pending->value => [OrderStatus::Confirmed->value, OrderStatus::InAssembly->value, OrderStatus::Cancelled->value],
-            OrderStatus::Confirmed->value => [OrderStatus::InAssembly->value, OrderStatus::Cancelled->value],
-            OrderStatus::InAssembly->value => [OrderStatus::Ready->value],
-            OrderStatus::Ready->value => [OrderStatus::Completed->value],
-            default => [],
-        };
-
-        if (! in_array($next, $allowed, true)) {
-            throw ValidationException::withMessages([
-                'status' => "Transisi status dari '{$order->status}' ke '{$next}' tidak diizinkan.",
-            ]);
-        }
-
         return DB::transaction(function () use ($order, $next) {
+            $order = $this->lockOrder($order);
+
+            $allowed = match ($order->status) {
+                OrderStatus::Pending->value => [OrderStatus::Confirmed->value, OrderStatus::InAssembly->value, OrderStatus::Cancelled->value],
+                OrderStatus::Confirmed->value => [OrderStatus::InAssembly->value, OrderStatus::Cancelled->value],
+                OrderStatus::InAssembly->value => [OrderStatus::Ready->value],
+                OrderStatus::Ready->value => [OrderStatus::Completed->value],
+                default => [],
+            };
+
+            if (! in_array($next, $allowed, true)) {
+                throw ValidationException::withMessages([
+                    'status' => "Transisi status dari '{$order->status}' ke '{$next}' tidak diizinkan.",
+                ]);
+            }
+
             $needsDeduction = $order->status === OrderStatus::Pending->value
                 && in_array($next, [OrderStatus::Confirmed->value, OrderStatus::InAssembly->value], true);
 
             if ($needsDeduction) {
                 $this->deductStock($order);
+            }
+
+            if ($order->status === OrderStatus::Confirmed->value && $next === OrderStatus::Cancelled->value) {
+                $this->restoreStock($order);
             }
 
             $order->update(['status' => $next]);
@@ -123,21 +133,22 @@ class OrderService
     }
 
     /**
-     * Potong stok material dengan lockForUpdate (mencegah race condition).
-     *
-     * @throws InsufficientStockException
+     * Baca ulang pesanan dengan row lock agar klik ganda / permintaan bersamaan
+     * tidak memotong atau mengembalikan stok dua kali.
      */
-    protected function deductStock(Order $order): void
+    protected function lockOrder(Order $order): Order
     {
-        $materialIds = $order->details->pluck('material_id')->unique()->values();
+        return Order::with('details')->lockForUpdate()->findOrFail($order->id);
+    }
 
-        $materials = Material::whereIn('id', $materialIds)
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
-
-        // Satu bahan boleh muncul di beberapa baris resep — akumulasi dulu
-        // sebelum cek agar stok tidak pernah menjadi negatif.
+    /**
+     * Total kebutuhan per bahan. Satu bahan boleh muncul di beberapa baris resep,
+     * jadi diakumulasi dulu.
+     *
+     * @return array<int, float>
+     */
+    protected function requiredMaterials(Order $order): array
+    {
         $required = [];
         foreach ($order->details as $detail) {
             $required[$detail->material_id] = round(
@@ -145,6 +156,42 @@ class OrderService
                 2
             );
         }
+
+        return $required;
+    }
+
+    /**
+     * Kembalikan stok bahan dari pesanan terkonfirmasi yang dibatalkan.
+     */
+    protected function restoreStock(Order $order): void
+    {
+        $required = $this->requiredMaterials($order);
+
+        $materials = Material::whereIn('id', array_keys($required))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($materials as $material) {
+            $material->stock = round($material->stock + $required[$material->id], 2);
+            $material->save();
+        }
+    }
+
+    /**
+     * Potong stok material dengan lockForUpdate (mencegah race condition).
+     *
+     * @throws InsufficientStockException
+     */
+    protected function deductStock(Order $order): void
+    {
+        $required = $this->requiredMaterials($order);
+
+        $materials = Material::whereIn('id', array_keys($required))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
 
         foreach ($required as $materialId => $needed) {
             $material = $materials->get($materialId);
