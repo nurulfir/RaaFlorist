@@ -43,7 +43,8 @@ class OrderService
                     'product_id' => $line['product_id'] ?? null,
                     'material_id' => $line['material_id'],
                     'quantity_product' => $quantityProduct,
-                    'material_quantity_used' => (float) $line['material_quantity_used'],
+                    // Input form = kebutuhan per buket; yang disimpan = total terpakai.
+                    'material_quantity_used' => round((float) $line['material_quantity_used'] * $quantityProduct, 2),
                     'unit_price' => $isMain ? $linePrice : 0,
                     'subtotal' => $subtotal,
                     'custom_notes' => $line['custom_notes'] ?? null,

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Models\Material;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\OrderService;
@@ -132,6 +133,49 @@ class RegressionTest extends TestCase
         $this->actingAs($this->makeOwner());
         $this->get('/orders/create')->assertOk()->assertSee('Setengah Lingkaran');
         $this->get('/products?page=17')->assertOk();
+    }
+
+    public function test_seeder_katalog_mengisi_kategori_dan_foto_termasuk_data_lama(): void
+    {
+        Product::create(['code' => 'KTL-06-1', 'name' => 'Lily Lama', 'selling_price' => 1000]);
+        $this->seed(ProductCatalogSeeder::class);
+
+        $this->assertSame(0, Product::whereNull('category')->count());
+        $this->assertSame(7, Product::whereNull('image')->count(), 'Hanya aksesori yang tanpa foto');
+        foreach (Product::whereNotNull('image')->pluck('image') as $image) {
+            $this->assertFileExists(public_path("images/products/{$image}"));
+        }
+
+        $old = Product::where('code', 'KTL-06-1')->first();
+        $this->assertSame(['Lily Lama', 1000.0, 'ktl-06-1.jpg'], [$old->name, $old->selling_price, $old->image]);
+
+        $this->actingAs($this->makeOwner());
+        $this->get('/products?category=money')->assertOk()->assertSee('MNY-10')->assertDontSee('STN-06');
+        $this->get('/products?category=tidak-ada')->assertOk();
+    }
+
+    public function test_jumlah_buket_mengalikan_bahan_dan_batal_mengembalikan_semuanya(): void
+    {
+        $this->actingAs($this->makeOwner());
+        $material = $this->makeMaterial(['stock' => 20]);
+        $payload = $this->orderPayload(['action' => 'confirm']);
+        $payload['details'][0] = ['material_id' => $material->id, 'quantity_product' => 5, 'material_quantity_used' => 2, 'unit_price' => 100000, 'is_main' => 1];
+
+        $this->post('/orders', $payload)->assertSessionHasNoErrors();
+        $order = Order::firstOrFail();
+        $this->assertEqualsWithDelta(10.0, $material->fresh()->stock, 0.01);
+        $this->assertEqualsWithDelta(500000.0, $order->total_amount, 0.01);
+
+        $this->post("/orders/{$order->id}/status", ['status' => 'cancelled']);
+        $this->assertEqualsWithDelta(20.0, $material->fresh()->stock, 0.01);
+    }
+
+    public function test_pesanan_contoh_terkonfirmasi_memotong_stok(): void
+    {
+        $this->seed();
+
+        $this->assertSame('confirmed', Order::where('order_number', 'like', '%-0002')->value('status'));
+        $this->assertEqualsWithDelta(0.0, Material::where('name', 'Mawar Merah Holland Super')->value('stock'), 0.01);
     }
 
     private function pendingOrder(): Order

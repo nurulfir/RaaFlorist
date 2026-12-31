@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProductCategory;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,16 @@ class ProductController extends Controller
     {
         $this->authorize('viewAny', Product::class);
 
-        $query = Product::withCount('orderDetails')->orderBy('name');
+        $query = Product::withCount('orderDetails');
+
+        $category = ProductCategory::tryFrom($request->string('category')->toString());
+
+        if ($category) {
+            // SKU memuat jumlah tangkai (06, 10, 50) sehingga urutannya benar.
+            $query->where('category', $category->value)->orderBy('code');
+        } else {
+            $query->orderBy('name');
+        }
 
         if ($request->filled('q')) {
             $q = mb_strtolower($request->string('q'));
@@ -26,7 +36,16 @@ class ProductController extends Controller
 
         $products = $query->paginate(10)->withQueryString();
 
-        return view('products.index', ['products' => $products]);
+        return view('products.index', [
+            'products' => $products,
+            'activeCategory' => $category,
+            'categoryCounts' => Product::toBase()
+                ->selectRaw('category, COUNT(*) as total')
+                ->whereNotNull('category')
+                ->groupBy('category')
+                ->pluck('total', 'category'),
+            'totalProducts' => Product::count(),
+        ]);
     }
 
     public function create(): View
@@ -76,6 +95,7 @@ class ProductController extends Controller
             'code' => ['required', 'string', 'max:100', Rule::unique('products', 'code')->ignore($request->route('product'))],
             'name' => ['required', 'string', 'max:255'],
             'selling_price' => ['required', 'numeric', 'min:0'],
+            'category' => ['nullable', Rule::enum(ProductCategory::class)],
             'is_ready_stock' => ['nullable', 'boolean'],
         ]);
 

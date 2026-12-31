@@ -131,7 +131,7 @@
 @push('scripts')
 <script>
 (function () {
-    const products = {{ Illuminate\Support\Js::from($products->map(fn($p) => ['id' => $p->id, 'name' => $p->name, 'price' => (float) $p->selling_price, 'code' => $p->code])) }};
+    const products = {{ Illuminate\Support\Js::from($products->map(fn($p) => ['id' => $p->id, 'name' => $p->name, 'price' => (float) $p->selling_price, 'code' => $p->code, 'category' => $p->category?->label() ?? 'Lainnya'])) }};
     const materials = {{ Illuminate\Support\Js::from($materials->map(fn($m) => ['id' => $m->id, 'name' => $m->name, 'unit' => $m->unit, 'stock' => (float) $m->stock])) }};
 
     const groupsEl = document.getElementById('groups');
@@ -153,7 +153,7 @@
                 <select class="select js-material" required>${options}</select>
             </div>
             <div class="field">
-                <label class="label">Qty Terpakai <span class="req">*</span></label>
+                <label class="label">Qty per Buket <span class="req">*</span></label>
                 <input class="input js-qty" type="number" step="0.01" min="0.01" value="1" required>
             </div>
             <div class="field">
@@ -166,8 +166,12 @@
 
     function createGroup() {
         const index = groupSeq++;
-        const productOptions = products.map(p =>
-            `<option value="${p.id}" data-price="${p.price}">${esc(p.name)} — ${money(p.price)}</option>`
+        const byCategory = {};
+        products.forEach(p => (byCategory[p.category] ||= []).push(p));
+        const productOptions = Object.entries(byCategory).map(([category, items]) =>
+            `<optgroup label="${esc(category)}">` + items.map(p =>
+                `<option value="${p.id}" data-price="${p.price}">${esc(p.name)} — ${money(p.price)}</option>`
+            ).join('') + '</optgroup>'
         ).join('');
 
         const wrapper = document.createElement('div');
@@ -198,7 +202,8 @@
                     </div>
                 </div>
             </div>
-            <div class="section-label" style="margin:14px 0 10px">Resep Bahan &amp; Validasi Stok</div>
+            <div class="section-label" style="margin:14px 0 10px">Resep Bahan per Buket &amp; Validasi Stok</div>
+            <p class="hint" style="margin:0 0 10px">Isi kebutuhan untuk 1 buket; sistem mengalikannya dengan Jumlah Buket saat disimpan.</p>
             <div data-rows>${materialRow()}</div>
             <button class="btn btn-secondary btn-sm" type="button" data-add-row style="margin-top:6px">
                 + Tambah Bahan
